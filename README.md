@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/rootofpower/pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/rootofpower/pulse/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/github/go-mod/go-version/rootofpower/pulse)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **pulse** is a small uptime and TLS certificate monitor written in Go. It probes HTTP(S) endpoints
 on a schedule and exposes the results as **Prometheus metrics**, ready for dashboards and alerting.
@@ -191,3 +192,7 @@ internal/probe/     single HTTP check + concurrent scheduler
 internal/metrics/   Prometheus collectors
 deploy/             Prometheus, Grafana and Kubernetes configuration
 ```
+
+## License
+
+[MIT](LICENSE)
