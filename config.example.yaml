@@ -1,0 +1,26 @@
+# Example pulse configuration.
+# Durations use Go syntax: 500ms, 10s, 1m, 1h30m.
+
+defaults:
+  interval: 30s # how often each target is probed
+  timeout: 5s   # per-request timeout, must not exceed interval
+
+targets:
+  - name: github
+    url: https://github.com
+
+  - name: go-dev
+    url: https://go.dev
+    interval: 15s
+
+  - name: example
+    url: https://example.com
+    expected_status: 200
+
+  # Deliberately broken targets, so failures and alerts show up in the demo.
+  - name: expired-cert
+    url: https://expired.badssl.com
+
+  - name: nothing-listening
+    url: http://localhost:1
+    timeout: 2s
