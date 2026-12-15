@@ -53,6 +53,14 @@ jobs:
       - name: promtool check & test
         run: make alerts-test
 
+  manifests:
+    name: Kubernetes manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: kustomize build & kubeconform
+        run: make k8s-validate
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest

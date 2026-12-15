@@ -9,7 +9,7 @@
 coverage.*
 
 # Local config overrides
-config.yaml
+/config.yaml
 .env
 
 # Editors / OS

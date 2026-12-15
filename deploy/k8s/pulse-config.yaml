@@ -1,0 +1,14 @@
+defaults:
+  interval: 30s
+  timeout: 5s
+
+targets:
+  # In-cluster endpoint, resolved through cluster DNS: CoreDNS's own metrics port.
+  - name: coredns
+    url: http://kube-dns.kube-system.svc.cluster.local:9153/metrics
+
+  - name: github
+    url: https://github.com
+
+  - name: go-dev
+    url: https://go.dev

@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulse
+spec:
+  # One replica on purpose: more replicas would probe every target several times.
+  replicas: 1
+  selector:
+    matchLabels: {}
+  template:
+    metadata:
+      annotations:
+        # For Prometheus setups that use annotation-based pod discovery.
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532 # "nonroot" user in the distroless image
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pulse
+          image: pulse
+          imagePullPolicy: IfNotPresent
+          args:
+            - -config=/etc/pulse/config.yaml
+            - -log-format=json
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pulse
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: pulse-config

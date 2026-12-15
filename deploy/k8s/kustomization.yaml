@@ -1,0 +1,28 @@
+# Apply with: kubectl apply -k deploy/k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: monitoring
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: pulse
+    includeSelectors: true
+
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+
+# Generates a ConfigMap with a content hash in its name, so editing
+# pulse-config.yaml triggers a rolling restart of the Deployment.
+configMapGenerator:
+  - name: pulse-config
+    files:
+      - config.yaml=pulse-config.yaml
+
+# Override with: kustomize edit set image pulse=<registry>/pulse:<tag>
+images:
+  - name: pulse
+    newName: ghcr.io/rootofpower/pulse
+    newTag: latest
