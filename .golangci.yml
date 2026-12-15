@@ -1,0 +1,28 @@
+version: "2"
+
+linters:
+  # "standard" = errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - bodyclose     # HTTP response bodies are closed
+    - errorlint     # errors are compared with errors.Is/As, not ==
+    - gosec         # common security issues
+    - misspell
+    - noctx         # HTTP requests carry a context
+    - revive        # style and naming
+    - unconvert     # unnecessary type conversions
+    - unparam       # unused function parameters
+  exclusions:
+    presets:
+      - comments
+      - std-error-handling
+      - common-false-positives
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/rootofpower/pulse
