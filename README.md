@@ -6,6 +6,11 @@
 **pulse** is a small uptime and TLS certificate monitor written in Go. It probes HTTP(S) endpoints
 on a schedule and exposes the results as **Prometheus metrics**, ready for dashboards and alerting.
 
+![Grafana dashboard provisioned by the demo stack](docs/grafana.png)
+
+<sub>The Grafana dashboard from the [demo stack](#full-demo-stack-docker-compose). Two targets in the example config
+(`expired-cert` and `nothing-listening`) are broken on purpose to show failure detection.</sub>
+
 - Concurrent probing: one goroutine per target, each with its own interval and timeout
 - Checks HTTP status, response time and **TLS certificate expiry**
 - Prometheus `/metrics` endpoint and a `/healthz` endpoint
