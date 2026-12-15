@@ -7,17 +7,24 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/rootofpower/pulse/internal/config"
+	"github.com/rootofpower/pulse/internal/metrics"
 	"github.com/rootofpower/pulse/internal/probe"
 )
+
+// shutdownTimeout bounds how long we wait for in-flight HTTP requests on exit.
+const shutdownTimeout = 5 * time.Second
 
 // version is overwritten at build time:
 //
@@ -36,6 +43,7 @@ func main() {
 func run() error {
 	// flag.String returns a *string. The value is filled in by flag.Parse().
 	configPath := flag.String("config", "config.yaml", "path to the YAML config file")
+	listenAddr := flag.String("listen", ":8080", "address for the /metrics and /healthz HTTP server")
 	logFormat := flag.String("log-format", "text", "log format: text or json")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
@@ -61,13 +69,73 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	slog.Info("starting pulse", "version", version, "config", *configPath, "targets", len(cfg.Targets))
+	m := metrics.New(version)
+
+	// Listen before starting anything else, so "port already in use" fails
+	// fast with a clear error instead of happening in the background.
+	ln, err := net.Listen("tcp", *listenAddr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", *listenAddr, err)
+	}
+
+	srv := &http.Server{
+		Handler: newMux(m),
+		// Guards against clients that open a connection and send headers
+		// very slowly (the "Slowloris" attack).
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	// A buffered channel with room for one value, so the goroutine never blocks on send.
+	serverErr := make(chan error, 1)
+	go func() {
+		// Serve blocks until Shutdown is called, then returns http.ErrServerClosed.
+		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+			serverErr <- err
+			stop() // the server died, so stop probing too
+		}
+	}()
+
+	slog.Info("starting pulse",
+		"version", version,
+		"config", *configPath,
+		"targets", len(cfg.Targets),
+		"listen", ln.Addr().String(),
+	)
 
 	// Run blocks until ctx is cancelled and every probe goroutine has exited.
-	probe.Run(ctx, probe.New(), cfg.Targets, logResult)
+	probe.Run(ctx, probe.New(), cfg.Targets, func(r probe.Result) {
+		m.Record(r)
+		logResult(r)
+	})
 
 	slog.Info("shutting down")
-	return nil
+
+	// Use a fresh context here: ctx is already cancelled, and Shutdown needs
+	// a live one to wait for open requests.
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown http server: %w", err)
+	}
+
+	// A non-blocking receive: select with a default branch.
+	select {
+	case err := <-serverErr:
+		return fmt.Errorf("http server: %w", err)
+	default:
+		return nil
+	}
+}
+
+// newMux wires up the HTTP routes. Since Go 1.22 the standard library router
+// supports methods and wildcards in patterns, such as "GET /metrics".
+func newMux(m *metrics.Metrics) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", m.Handler())
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	return mux
 }
 
 // newLogger builds a structured logger. slog writes key=value pairs (text)
