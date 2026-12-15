@@ -64,7 +64,7 @@ func TestHandlerExposesMetrics(t *testing.T) {
 
 	// httptest.NewRecorder captures what a handler writes, so no server is needed.
 	rec := httptest.NewRecorder()
-	m.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	m.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), "GET", "/metrics", nil))
 
 	body, _ := io.ReadAll(rec.Body)
 	for _, want := range []string{

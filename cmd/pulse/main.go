@@ -73,7 +73,8 @@ func run() error {
 
 	// Listen before starting anything else, so "port already in use" fails
 	// fast with a clear error instead of happening in the background.
-	ln, err := net.Listen("tcp", *listenAddr)
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", *listenAddr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", *listenAddr, err)
 	}
