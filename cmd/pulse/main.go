@@ -157,7 +157,8 @@ func logResult(r probe.Result) {
 	attrs := []any{
 		"target", r.Target,
 		"status", r.StatusCode,
-		"duration", r.Duration.Round(time.Millisecond),
+		// String() gives "130ms" in both formats; JSON would otherwise log raw nanoseconds.
+		"duration", r.Duration.Round(time.Millisecond).String(),
 	}
 	if !r.CertExpiry.IsZero() {
 		daysLeft := int(time.Until(r.CertExpiry).Hours() / 24)
