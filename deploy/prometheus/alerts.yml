@@ -1,0 +1,50 @@
+groups:
+  - name: pulse
+    rules:
+      - alert: PulseExporterDown
+        expr: up{job="pulse"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "pulse exporter {{ $labels.instance }} is unreachable"
+          description: "Prometheus cannot scrape pulse, so no target is being monitored."
+
+      - alert: TargetDown
+        expr: pulse_probe_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.target }} is down"
+          description: "Probes for {{ $labels.target }} have been failing for more than 1 minute."
+
+      - alert: TargetSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (target, le) (rate(pulse_probe_duration_seconds_bucket[5m]))
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.target }} p95 latency is {{ $value | humanizeDuration }}"
+          description: "95th percentile response time has been above 1s for 5 minutes."
+
+      - alert: CertExpiringSoon
+        expr: (pulse_ssl_cert_expiry_timestamp_seconds - time()) / 86400 < 14
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS certificate for {{ $labels.target }} expires in {{ $value | printf \"%.0f\" }} days"
+          description: "Renew the certificate before it expires."
+
+      - alert: CertExpiringCritical
+        expr: (pulse_ssl_cert_expiry_timestamp_seconds - time()) / 86400 < 3
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "TLS certificate for {{ $labels.target }} expires in {{ $value | printf \"%.0f\" }} days"
+          description: "Certificate is about to expire. Renew it now."

@@ -1,0 +1,51 @@
+# Unit tests for alerts.yml. Run with:
+#   promtool test rules deploy/prometheus/alerts_test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      # Healthy for 2 minutes, then down.
+      - series: 'pulse_probe_up{job="pulse",instance="pulse:8080",target="api"}'
+        values: "1 1 0 0 0 0"
+      # Certificate expires 10 days after t=0.
+      - series: 'pulse_ssl_cert_expiry_timestamp_seconds{job="pulse",instance="pulse:8080",target="api"}'
+        values: "864000x20"
+
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: TargetDown
+        exp_alerts: []
+
+      # Down since 2m; `for: 1m` means it fires from 3m.
+      - eval_time: 4m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: pulse
+              instance: pulse:8080
+              target: api
+            exp_annotations:
+              summary: "api is down"
+              description: "Probes for api have been failing for more than 1 minute."
+
+      - eval_time: 15m
+        alertname: CertExpiringSoon
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: pulse
+              instance: pulse:8080
+              target: api
+            exp_annotations:
+              summary: "TLS certificate for api expires in 10 days"
+              description: "Renew the certificate before it expires."
+
+      # 10 days left is not critical yet (threshold is 3 days).
+      - eval_time: 15m
+        alertname: CertExpiringCritical
+        exp_alerts: []
